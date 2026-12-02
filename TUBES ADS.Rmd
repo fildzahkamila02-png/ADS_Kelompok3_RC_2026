@@ -1,0 +1,506 @@
+---
+title: "TUBES ADS KELOMPOK"
+author: "Kelompok 3 RC"
+date: "2026-11-27"
+output: html_document
+---
+
+## A) MEMANGGIL PACKAGE
+
+```{r}
+# Memanggil package
+library(dplyr)
+library(ggplot2)
+library(scales)
+```
+
+## IMPORT DATA
+
+```{r}
+# IMPORT DATA
+library(readxl)
+
+data_awal <- read_excel(
+  "Dataset Tugas Besar ADS.xlsx"
+)
+
+# Memeriksa data
+head(data_awal)
+```
+
+## MELIHAT STRUKTUR DATASET
+
+```{r}
+# Melihat nama kolom
+names(data_awal)
+
+# Melihat struktur data
+str(data_awal)
+
+# Melihat 6 baris pertama
+head(data_awal)
+
+# Melihat jumlah baris dan kolom
+dim(data_awal)
+```
+
+## B) DATA CLEANING
+
+```{r}
+# Mengidentifikasi kolom yang digunakan
+kolom_uang <- grep(
+  "Uang Saku",
+  names(data_awal),
+  value = TRUE
+)
+
+kolom_tempat <- grep(
+  "Jenis Tempat Tinggal",
+  names(data_awal),
+  value = TRUE
+)
+
+# Memastikan masing-masing kolom ditemukan
+kolom_uang
+kolom_tempat
+```
+
+## AMBIL 2 VARIABEL PENELITIAN (UANG SAKU DAN TEMPAT TINGGAL)
+
+```{r}
+# Mengambil dua variabel penelitian
+data_bersih <- data_awal %>%
+  transmute(
+    uang_saku = .data[[kolom_uang]],
+    tempat_tinggal = .data[[kolom_tempat]]
+  )
+```
+
+## PEMBERSIHAN SPASI DAN FORMAT PENULISAN
+
+```{r}
+data_bersih <- data_bersih %>%
+  mutate(
+    across(
+      everything(),
+      ~ gsub(
+        "\\s+",
+        " ",
+        trimws(as.character(.x))
+      )
+    )
+  )
+```
+
+## MEMERIKSA HASIL PEMBERSIHAN
+
+```{r}
+# Melihat data hasil cleaning
+head(data_bersih)
+
+# Melihat struktur data
+str(data_bersih)
+
+# Melihat jumlah data
+dim(data_bersih)
+```
+
+## PERIKSA MISSING VALUE
+
+```{r}
+# Memeriksa data NA
+colSums(is.na(data_bersih))
+
+# Memeriksa data kosong
+colSums(data_bersih == "", na.rm = TRUE)
+```
+
+## MENGIDENTIFIKASI KATEGORI SETIAP VARIABEL
+
+```{r}
+# Melihat kategori uang saku
+sort(unique(data_bersih$uang_saku))
+
+# Melihat kategori tempat tinggal
+sort(unique(data_bersih$tempat_tinggal))
+```
+
+## MEMERIKSA FREKUENSI KATEGORI
+
+```{r}
+# Frekuensi uang saku
+table(data_bersih$uang_saku)
+
+# Frekuensi tempat tinggal
+table(data_bersih$tempat_tinggal)
+```
+
+## MENYIMPAN DATESET BERSIH
+
+```{r}
+write.csv(
+  data_bersih,
+  "Dataset_Bersih_ADS.csv",
+  row.names = FALSE
+)
+```
+
+## C) EKSPLORASI DATA UNIVARIAT
+
+**EKSPLORASI DISTRIBUSI UANG SAKU**
+
+```{r}
+# Menghitung frekuensi uang saku
+frekuensi_uang <- table(
+  data_bersih$uang_saku
+)
+
+print(frekuensi_uang)
+```
+
+HITUNG PRESENTASE
+
+```{r}
+# Menghitung persentase uang saku
+persen_uang <- prop.table(
+  frekuensi_uang
+) * 100
+
+print(round(persen_uang, 2))
+```
+
+TABEL DISTRIBUSI UANG SAKU
+
+```{r}
+hasil_uang <- data.frame(
+  Kategori = names(frekuensi_uang),
+  Frekuensi = as.vector(frekuensi_uang),
+  Persentase = round(
+    as.vector(persen_uang), 2
+  )
+)
+
+hasil_uang <- hasil_uang %>%
+  arrange(desc(Frekuensi))
+
+print(hasil_uang, row.names = FALSE)
+```
+
+VISUALISASI DISTRIBUSI UANG SAKU
+
+```{r}
+# Membuat grafik distribusi uang saku
+grafik_uang <- ggplot(
+  hasil_uang,
+  aes(
+    x = reorder(Kategori, Frekuensi),
+    y = Frekuensi
+  )
+) +
+  geom_col(fill = "pink") +
+  geom_text(
+    aes(
+      label = paste0(
+        Frekuensi,
+        " (",
+        Persentase,
+        "%)"
+      )
+    ),
+    hjust = -0.1,
+    size = 3.5
+  ) +
+  coord_flip() +
+  labs(
+    title = "Distribusi Uang Saku Mahasiswa",
+    x = "Kategori Uang Saku",
+    y = "Jumlah Mahasiswa"
+  ) +
+  theme_minimal()
+
+grafik_uang
+```
+
+**EKSPLORASI DISTRIBUSI JENIS TEMPAT TINGGAL**
+
+```{r}
+# Menghitung frekuensi tempat tinggal
+frekuensi_tempat <- table(
+  data_bersih$tempat_tinggal
+)
+
+# Menghitung persentase
+persen_tempat <- prop.table(
+  frekuensi_tempat
+) * 100
+```
+
+TABEL DISTRIBUSI
+
+```{r}
+hasil_tempat <- data.frame(
+  Kategori = names(frekuensi_tempat),
+  Frekuensi = as.vector(frekuensi_tempat),
+  Persentase = round(
+    as.vector(persen_tempat), 2
+  )
+)
+
+hasil_tempat <- hasil_tempat %>%
+  arrange(desc(Frekuensi))
+
+print(hasil_tempat, row.names = FALSE)
+```
+
+VISUALISASI DISTRIBUSI TEMPAT TINGGAL
+
+```{r}
+grafik_tempat <- ggplot(
+  hasil_tempat,
+  aes(
+    x = reorder(Kategori, Frekuensi),
+    y = Frekuensi
+  )
+) +
+  geom_col(fill = "yellow") +
+  geom_text(
+    aes(
+      label = paste0(
+        Frekuensi,
+        " (",
+        Persentase,
+        "%)"
+      )
+    ),
+    hjust = -0.1,
+    size = 3.5
+  ) +
+  coord_flip(clip = "off") +
+  scale_y_continuous(
+    expand = expansion(mult = c(0, 0.2))
+  ) +
+  labs(
+    title = "Distribusi Jenis Tempat Tinggal Mahasiswa",
+    x = "Jenis Tempat Tinggal",
+    y = "Jumlah Mahasiswa"
+  ) +
+  theme_minimal()
+
+grafik_tempat
+```
+
+## D) EKSPLORASI DATA BIVARIAT
+
+Bivariat merupakan eksplorasi yang dilakukan untuk melihat pola atau hubungan antara dua variabel.
+
+Dalam penelitian kita:
+
+- Variabel pertama: uang saku.
+
+- Variabel kedua: jenis tempat tinggal.
+
+MEMBUAT TABEL SILANG (CROSS TABULATION)
+
+```{r}
+# Membuat tabel silang
+tabel_silang <- table(
+  data_bersih$tempat_tinggal,
+  data_bersih$uang_saku
+)
+
+print(tabel_silang)
+```
+
+## MENGHITUNG PRESENTASE BERDASARKAN TEMPAT TINGGAL
+
+Mengetahui komposisi uang saku di dalam setiap kelompok tempat tinggal.
+
+```{r}
+# Menghitung persentase berdasarkan baris
+persen_baris <- prop.table(
+  tabel_silang,
+  margin = 1
+) * 100
+
+print(round(persen_baris, 2))
+```
+
+## MENGHITUNG PRESENTASE BERDASARKAN UANG SAKU
+
+```{r}
+# Menghitung persentase berdasarkan kolom
+persen_kolom <- prop.table(
+  tabel_silang,
+  margin = 2
+) * 100
+
+print(round(persen_kolom, 2))
+```
+
+## BUAT TABEL PRESENTASE
+
+```{r}
+hasil_persen_baris <- as.data.frame.matrix(
+  round(persen_baris, 2)
+)
+
+hasil_persen_kolom <- as.data.frame.matrix(
+  round(persen_kolom, 2)
+)
+
+View(hasil_persen_baris)
+View(hasil_persen_kolom)
+```
+
+MEMERIKSA TOTAL DATA
+
+```{r}
+# Total keseluruhan data
+sum(tabel_silang)
+
+# Jumlah mahasiswa per tempat tinggal
+rowSums(tabel_silang)
+
+# Jumlah mahasiswa per uang saku
+colSums(tabel_silang)
+```
+
+## E) VISUALISASI PERBANDINGAN
+
+```{r}
+grafik_perbandingan <- ggplot(
+  data_bersih,
+  aes(
+    x = tempat_tinggal,
+    fill = uang_saku
+  )
+) +
+  geom_bar(
+    position = "fill",
+    width = 0.7
+  ) +
+  coord_flip() +
+  scale_y_continuous(
+    labels = scales::percent
+  ) +
+  labs(
+    title = "Distribusi Uang Saku Berdasarkan Jenis Tempat Tinggal",
+    x = "Jenis Tempat Tinggal",
+    y = "Persentase Mahasiswa",
+    fill = "Kategori Uang Saku"
+  ) +
+  guides(
+    fill = guide_legend(
+      nrow = 2,
+      byrow = TRUE
+    )
+  ) +
+  theme_minimal() +
+  theme(
+    plot.title = element_text(
+      size = 14,
+      face = "bold",
+      hjust = 0.5
+    ),
+    legend.position = "bottom",
+    axis.text.y = element_text(size = 10),
+    plot.margin = margin(15, 20, 15, 15)
+  )
+
+grafik_perbandingan
+```
+
+SIMPAN GRAFIK
+
+```{r}
+ggsave(
+  "Grafik_Distribusi_Uang_Saku.png",
+  plot = grafik_uang,
+  width = 12,
+  height = 7,
+  dpi = 300
+)
+
+ggsave(
+  "Grafik_Distribusi_Tempat_Tinggal.png",
+  plot = grafik_tempat,
+  width = 12,
+  height = 7,
+  dpi = 300
+)
+
+ggsave(
+  "Grafik_Perbandingan_ADS.png",
+  plot = grafik_perbandingan,
+  width = 12,
+  height = 8,
+  dpi = 300
+)
+```
+
+**MENYIMPAN SEMUA HASIL ANALISIS**
+
+```{r}
+# Menyimpan tabel distribusi uang saku
+write.csv(
+  hasil_uang,
+  "Distribusi_Uang_Saku.csv",
+  row.names = FALSE
+)
+
+# Menyimpan tabel distribusi tempat tinggal
+write.csv(
+  hasil_tempat,
+  "Distribusi_Tempat_Tinggal.csv",
+  row.names = FALSE
+)
+
+# Mengubah tabel silang menjadi data frame
+tabel_silang_rapi <- as.data.frame.matrix(
+  tabel_silang
+)
+
+# Menyimpan tabel silang
+write.csv(
+  tabel_silang_rapi,
+  "Tabel_Silang.csv"
+)
+
+# Menyimpan persentase baris
+write.csv(
+  hasil_persen_baris,
+  "Persentase_Berdasarkan_Tempat_Tinggal.csv"
+)
+
+# Menyimpan persentase kolom
+write.csv(
+  hasil_persen_kolom,
+  "Persentase_Berdasarkan_Uang_Saku.csv"
+)
+```
+
+```{r}
+# PEMERIKSAAN AKHIR
+
+cat("Jumlah responden:", nrow(data_bersih), "\n")
+
+cat("Jumlah data kosong:",
+    sum(is.na(data_bersih)), "\n")
+
+cat("Total tabel silang:",
+    sum(tabel_silang), "\n")
+
+cat("Total persentase uang saku:",
+    sum(persen_uang), "\n")
+
+cat("Total persentase tempat tinggal:",
+    sum(persen_tempat), "\n")
+```
+
+```{r}
+print(hasil_uang)
+```
+
+```{r}
+print(hasil_tempat)
+```
