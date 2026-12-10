@@ -1,0 +1,190 @@
+---
+title: "Tugas Besar ADS Kelompok 3 RC"
+subtitle: "Eksplorasi Data Kategorik & Korelasi Rank Spearman, Analisis Hubungan Antar Variabel Uang Saku Mahasiswa Berdasarkan Pendapatan Orang Tua"
+output:
+  html_document:
+    toc: true
+    theme: flatly
+  pdf_document:
+    toc: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+```
+
+## 1. Persiapan Package & Folder Output
+
+```{r}
+library(readxl)
+library(dplyr)
+library(ggplot2)
+library(scales)
+
+output_dir <- "output_poster"
+dir.create(output_dir, showWarnings = FALSE)
+```
+
+## 2. Import Dataset
+
+```{r}
+file_xlsx  <- "Dataset Tugas Besar ADS.xlsx"
+file_csv   <- "Dataset Tugas Besar ADS - Karakteristik Mahasiswa .csv"
+nama_sheet <- "Karakteristik Mahasiswa "
+
+if (file.exists(file_xlsx)) {
+  data_awal <- read_excel(path = file_xlsx, sheet = nama_sheet)
+} else if (file.exists(file_csv)) {
+  data_awal <- read.csv(file_csv, check.names = FALSE, fileEncoding = "UTF-8-BOM")
+} else {
+  stop("Dataset tidak ditemukan di working directory: ", getwd())
+}
+
+names(data_awal) <- trimws(gsub("\r\n", "\n", names(data_awal)))
+dim(data_awal)
+```
+
+## 3. Seleksi Variabel & Pembersihan Data
+
+```{r}
+data_bersih <- data_awal %>%
+  select(
+    nim             = NIM,
+    pendapatan_ortu = `Pendapatan Orangtua :`,
+    uang_saku       = `Uang Saku : \n(yang diberikan oleh orangtua)`
+  ) %>%
+  mutate(
+    nim             = trimws(as.character(nim)),
+    pendapatan_ortu = trimws(as.character(pendapatan_ortu)),
+    uang_saku       = trimws(as.character(uang_saku))
+  ) %>%
+  filter(
+    !is.na(nim), nim != "",
+    !is.na(pendapatan_ortu), pendapatan_ortu != "",
+    !is.na(uang_saku), uang_saku != ""
+  ) %>%
+  distinct(nim, .keep_all = TRUE)
+
+cat("Jumlah data valid:", nrow(data_bersih), "responden\n")
+write.csv(data_bersih, file.path(output_dir, "dataset_bersih_ads.csv"), row.names = FALSE)
+```
+
+## 4. Konversi ke Ordered Factor (Skala Ordinal)
+
+```{r}
+level_pendapatan <- c("< 1jt", "1jt - 3jt", "3 jt - 5jt", "5 jt - 7 jt", "7 jt - 9 jt", "> 9jt")
+level_uang_saku  <- c("500k s.d 1 jt", "1 jt s.d 1,5 jt", "1,5 jt s.d 2 jt", "> 2 jt")
+
+data_bersih <- data_bersih %>%
+  mutate(
+    pendapatan_ortu = factor(pendapatan_ortu, levels = level_pendapatan, ordered = TRUE),
+    uang_saku       = factor(uang_saku,       levels = level_uang_saku,  ordered = TRUE)
+  )
+
+if (any(is.na(data_bersih))) {
+  stop("Ditemukan NA setelah konversi factor. Periksa ejaan level kategori.")
+}
+
+str(data_bersih)
+```
+
+## 5. Eksplorasi Data Kategorik (EDK) - Univariat
+
+```{r}
+buat_tabel_univariat <- function(df, kolom) {
+  df %>%
+    count(.data[[kolom]], name = "frekuensi") %>%
+    mutate(
+      persentase = round(frekuensi / sum(frekuensi) * 100, 2),
+      kumulatif  = round(cumsum(frekuensi / sum(frekuensi) * 100), 2)
+    )
+}
+
+tabel_pendapatan <- buat_tabel_univariat(data_bersih, "pendapatan_ortu")
+tabel_uang_saku  <- buat_tabel_univariat(data_bersih, "uang_saku")
+
+tabel_pendapatan
+tabel_uang_saku
+```
+
+## 6. Eksplorasi Data Kategorik (EDK) - Bivariat (Crosstab 6x4)
+
+```{r}
+tabel_kontingensi       <- table(Pendapatan_Ortu = data_bersih$pendapatan_ortu, Uang_Saku = data_bersih$uang_saku)
+tabel_kontingensi_total <- addmargins(tabel_kontingensi)
+tabel_persen_baris      <- round(prop.table(tabel_kontingensi, margin = 1) * 100, 2)
+
+tabel_kontingensi_total
+addmargins(tabel_persen_baris, margin = 2)
+```
+
+## 7. Uji Korelasi Rank Spearman
+
+```{r}
+# Konversi ordered factor ke numerik hanya merepresentasikan urutan peringkat (1..6 dan 1..4)
+rank_pendapatan <- as.numeric(data_bersih$pendapatan_ortu)
+rank_uang_saku  <- as.numeric(data_bersih$uang_saku)
+
+# exact = FALSE digunakan karena terdapat banyak peringkat kembar (ties) pada n = 498
+uji_spearman <- cor.test(rank_pendapatan, rank_uang_saku, method = "spearman", exact = FALSE)
+uji_spearman
+
+if (uji_spearman$p.value < 0.05) {
+  cat(sprintf("Keputusan (alpha = 0.05): Tolak H0 (rho = %.3f, p-value = %.3e).\n",
+              uji_spearman$estimate, uji_spearman$p.value))
+} else {
+  cat(sprintf("Keputusan (alpha = 0.05): Gagal Tolak H0 (rho = %.3f, p-value = %.3e).\n",
+              uji_spearman$estimate, uji_spearman$p.value))
+}
+```
+
+## 8. Visualisasi Dasar EDK
+
+```{r fig.width=8, fig.height=5}
+p1 <- ggplot(tabel_pendapatan, aes(x = pendapatan_ortu, y = frekuensi)) +
+  geom_col(fill = "skyblue", width = 0.65) +
+  geom_text(aes(label = paste0(frekuensi, " (", persentase, "%)")), vjust = -0.4, size = 3.5) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.15))) +
+  labs(title = "Distribusi Pendapatan Orang Tua", x = "Pendapatan Orang Tua", y = "Jumlah Mahasiswa") +
+  theme_minimal(base_size = 11)
+
+p2 <- ggplot(tabel_uang_saku, aes(x = uang_saku, y = frekuensi)) +
+  geom_col(fill = "skyblue", width = 0.6) +
+  geom_text(aes(label = paste0(frekuensi, " (", persentase, "%)")), vjust = -0.4, size = 3.5) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.15))) +
+  labs(title = "Distribusi Uang Saku Mahasiswa", x = "Uang Saku", y = "Jumlah Mahasiswa") +
+  theme_minimal(base_size = 11)
+
+data_crosstab <- data_bersih %>%
+  count(pendapatan_ortu, uang_saku, name = "frekuensi") %>%
+  group_by(pendapatan_ortu) %>%
+  mutate(proporsi = frekuensi / sum(frekuensi)) %>%
+  ungroup()
+
+p3 <- ggplot(data_crosstab, aes(x = pendapatan_ortu, y = proporsi, fill = uang_saku)) +
+  geom_col(position = "fill", width = 0.7) +
+  scale_y_continuous(labels = percent_format()) +
+  labs(
+    title = "Proporsi Uang Saku Berdasarkan Pendapatan Orang Tua",
+    subtitle = sprintf("Korelasi Spearman: rho = %.3f (p < 2.2e-16)", uji_spearman$estimate),
+    x = "Pendapatan Orang Tua", y = "Proporsi", fill = "Uang Saku"
+  ) +
+  theme_minimal(base_size = 12) + scale_fill_brewer(palette = "Blues")
+
+p1
+p2
+p3
+
+ggsave(file.path(output_dir, "01_distribusi_pendapatan_ortu.png"), p1, width = 8, height = 5, dpi = 300)
+ggsave(file.path(output_dir, "02_distribusi_uang_saku.png"), p2, width = 8, height = 5, dpi = 300)
+ggsave(file.path(output_dir, "03_perbandingan_uang_saku_vs_pendapatan.png"), p3, width = 9, height = 5.5, dpi = 300)
+```
+
+## 9. Ekspor Tabel Hasil
+
+```{r}
+write.csv(tabel_pendapatan, file.path(output_dir, "tabel_univariat_pendapatan_ortu.csv"), row.names = FALSE)
+write.csv(tabel_uang_saku, file.path(output_dir, "tabel_univariat_uang_saku.csv"), row.names = FALSE)
+write.csv(as.data.frame.matrix(tabel_kontingensi_total), file.path(output_dir, "tabel_crosstab_frekuensi.csv"))
+write.csv(as.data.frame.matrix(addmargins(tabel_persen_baris, margin = 2)), file.path(output_dir, "tabel_crosstab_persen_baris.csv"))
+```
